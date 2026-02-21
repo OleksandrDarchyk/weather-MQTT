@@ -1,0 +1,18 @@
+// ExampleApp.GettingStarted/WebClientController.cs
+
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Mqtt.Controllers;
+
+namespace ExampleApp.GettingStarted;
+
+[ApiController]
+[Route("api/[controller]")]
+public class WebClientController(IMqttClientService mqtt) : ControllerBase
+{
+    [HttpPost("{sensorId}/command")]
+    public async Task SendCommand(string sensorId, [FromBody] JsonElement command)
+    {
+        await mqtt.PublishAsync($"station/olek1/sensor/{sensorId}/command", command.GetRawText());
+    }
+}
