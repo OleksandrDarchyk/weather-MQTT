@@ -1,11 +1,14 @@
-// ExampleApp.GettingStarted/Program.cs
-
+using Microsoft.EntityFrameworkCore;
 using Mqtt.Controllers;
+using server;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddMqttControllers();
 builder.Services.AddControllers();
+
+builder.Services.AddDbContext<MyDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Db")));
 
 var app = builder.Build();
 

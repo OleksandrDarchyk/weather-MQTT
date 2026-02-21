@@ -2,15 +2,30 @@
 
 using System.Text.Json;
 using Mqtt.Controllers;
+using server;
 
-namespace ExampleApp.GettingStarted;
 
-public class WeatherStationController(ILogger<WeatherStationController> logger) : MqttController
+public class WeatherStationController(ILogger<WeatherStationController> logger,
+    MyDbContext db) : MqttController
 {
-    [MqttRoute("station/+/sensor/{sensorId}/telemetry")]
+    [MqttRoute("station/olek1/sensor/{sensorId}/telemetry")]
     public async Task HandleTelemetry(string sensorId, SensorTelemetry data)
     {
-        logger.LogInformation("Sensor: "+sensorId+", data: "+JsonSerializer.Serialize(data));
+        logger.LogInformation("Sensor: " + sensorId + ", data: " + JsonSerializer.Serialize(data));
+
+        db.Measurements.Add(new Measurement
+        {
+            Id = Guid.NewGuid(),
+            StationId = data.StationId,
+            SensorId = sensorId,
+            Timestamp = data.Timestamp,
+            Temperature = data.Temperature,
+            Humidity = data.Humidity,
+            Pressure = data.Pressure,
+            LightLevel = data.LightLevel
+        });
+
+        await db.SaveChangesAsync();
     }
 }
 
