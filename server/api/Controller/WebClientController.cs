@@ -1,16 +1,38 @@
-// ExampleApp.GettingStarted/WebClientController.cs
-
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
-using Mqtt.Controllers;
+using server;
+using StateleSSE.AspNetCore;
+using StateleSSE.AspNetCore.EfRealtime;
+using StateleSSE.AspNetCore.GroupRealtime;
+
+namespace api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
-public class WebClientController(IMqttClientService mqtt) : ControllerBase
+public class WebClientController(
+    ISseBackplane backplane,
+    IRealtimeManager realtimeManager,
+    MyDbContext db
+) : RealtimeControllerBase(backplane)
 {
-    [HttpPost("{sensorId}/command")]
-    public async Task SendCommand(string sensorId, [FromBody] JsonElement command)
+    // GET /GetMeasurements?connectionId=...
+    [HttpGet(nameof(GetMeasurements))]
+    public async Task<RealtimeListenResponse<List<Measurement>>> GetMeasurements(string connectionId)
     {
-        await mqtt.PublishAsync($"station/olek1/sensor/{sensorId}/command", command.GetRawText());
+        var group = "measurements";
+
+        // 1) Додаємо клієнта (його connectionId) до групи "measurements"
+        await backplane.Groups.AddToGroupAsync(connectionId, group);
+
+        // 2) Підписуємо live query:
+        //    якщо в БД є зміни Measurement -> робимо query і пушимо результат в SSE group
+        realtimeManager.Subscribe<MyDbContext>(
+            connectionId,
+            group,
+            criteria: snapshot => snapshot.HasChanges<Measurement>(),
+            query: async context => context.Measurements.ToList()
+        );
+
+        // 3) Віддаємо "перший стан" одразу (щоб UI не був пустий)
+        var initialData = db.Measurements.ToList();
+        return new RealtimeListenResponse<List<Measurement>>(group, initialData);
     }
 }
